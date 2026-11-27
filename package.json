@@ -1,0 +1,58 @@
+{
+  "name": "sonix-terminal",
+  "version": "3.0.0",
+  "description": "Native AI terminal workspace",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "@xterm/xterm": "5.5.0",
+    "@xterm/addon-fit": "0.10.0",
+    "node-pty": "1.1.0"
+  },
+  "devDependencies": {
+    "electron": "39.0.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.sonix.terminal",
+    "productName": "Sonix Terminal",
+    "asarUnpack": [
+      "**/node_modules/node-pty/**"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "portable": {
+      "artifactName": "SonixTerminal-3.0-Portable.exe"
+    },
+    "npmRebuild": false,
+    "nodeGypRebuild": false,
+    "buildDependenciesFromSource": false,
+    "files": [
+      "main.js",
+      "preload.js",
+      "cli.js",
+      "renderer.js",
+      "chat.js",
+      "quota.js",
+      "usage-ui.js",
+      "usage.js",
+      "remote.js",
+      "remote-client.js",
+      "index.html",
+      "style.css",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist-3.0"
+    }
+  },
+  "author": "Sonix"
+}

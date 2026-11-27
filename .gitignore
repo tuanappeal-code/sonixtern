@@ -1,0 +1,6 @@
+node_modules/
+dist-3.0/
+.npm-cache/
+SonixTerminal-data/
+*.log
+.DS_Store

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+<title>Sonix Terminal 3.0</title>
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand-wrap">
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M41.5 19.5 C 37 14.5 22 14.5 19.5 22 C 17.5 29 41 30 43.5 37.5 C 45.5 44.5 37 50.5 24.5 47.5"/>
+      <rect x="37" y="48.5" width="17" height="6.5" rx="3.25"/>
+    </svg>
+    <div class="brand-copy"><strong>Sonix<span> Terminal</span></strong><small>V3.0 · NATIVE CLI</small></div>
+  </div>
+  <nav id="tabs" class="top-tabs" role="tablist"></nav>
+  <div class="spacer"></div>
+  <button id="toggleLeftSidebar" class="icon-btn collapse-btn" title="Thu gọn / mở thanh bên trái" aria-label="Thu gọn thanh trái">◀</button>
+  <button id="toggleRightSidebar" class="icon-btn collapse-btn" title="Thu gọn / mở thanh bên phải" aria-label="Thu gọn thanh phải">▶</button>
+  <span class="sep"></span>
+  <button id="remote" class="ghost">⇄ Remote</button>
+  <button id="folder" class="ghost" title="Chọn thư mục workspace">▤ <span id="rootShort">Workspace</span></button>
+</header>
+
+<main id="appMain">
+  <aside id="leftSidebar">
+    <div class="eyebrow">WORKSPACE</div>
+    <div id="root" class="root-path" title=""></div>
+    <select id="project" title="Chọn dự án con trong workspace"></select>
+    <div class="eyebrow row">PHIÊN LÀM VIỆC <span id="sessionCount"></span></div>
+    <button id="new" class="primary block">＋ Phiên mới</button>
+    <div id="sessions"></div>
+  </aside>
+
+  <section>
+    <div class="toolbar">
+      <div class="sess-title">
+        <strong id="title">Chọn phiên</strong>
+        <small id="cwd"></small>
+      </div>
+      <span id="cliBadge" class="cli-badge" title=""></span>
+      <div class="spacer"></div>
+      <button id="start" class="btn-run" title="Mở phiên mới">▶ Mở</button>
+      <button id="resume" title="Khôi phục hội thoại trước qua CLI chính thức">↻ Resume</button>
+      <button id="stop" title="Dừng phiên">■ Dừng</button>
+    </div>
+    <div id="terminals"></div>
+    <div id="empty">Chọn hoặc tạo phiên để mở Terminal thật.</div>
+    <div id="composer" class="composer" hidden>
+      <div class="compose-wrap">
+        <div id="usageBand" class="usage-band" hidden></div>
+        <div class="compose-box">
+          <textarea id="draft" rows="2" placeholder="Yêu cầu công việc…"></textarea>
+          <div class="compose-bar">
+            <button id="pasteBtn" class="cbtn" title="Dán từ clipboard (Ctrl+V)">＋</button>
+            <span id="composerHint" class="cb-hint"></span>
+            <button id="sendPrompt" class="csend" title="Gửi (Enter)">↑</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="qcbar"><span>QUICK COMMANDS</span><div id="commands"></div></div>
+  </section>
+
+  <aside id="rightSidebar" class="right">
+    <div class="eyebrow">ALLOW MODE</div>
+    <select id="mode">
+      <option value="manual">Manual</option>
+      <option value="edit">Auto Edit</option>
+      <option value="auto">Auto Allow</option>
+      <option value="full">Full Access</option>
+    </select>
+    <p id="modeHelp"></p>
+    <small>Áp dụng khi tạo phiên mới hoặc cập nhật phiên đã dừng.</small>
+    <button id="applyMode" class="block">Áp dụng cho phiên đã chọn</button>
+    <hr>
+    <div class="eyebrow">PHIÊN CŨ (CLI)</div>
+    <div id="oldSessions"><p class="muted">Chọn một phiên để xem lịch sử hội thoại CLI trong thư mục đó.</p></div>
+    <hr>
+    <div class="eyebrow">USAGE MONITOR</div>
+    <div id="usage"></div>
+    <hr>
+    <div class="eyebrow">TOKEN LOCAL (JSONL)</div>
+    <div class="usage-tools">
+      <select id="tokenPeriod"><option value="today">Hôm nay</option><option value="week">7 ngày</option><option value="month">30 ngày</option></select>
+      <button id="tokenRefresh" class="icon-btn" title="Đọc lại JSONL">↻</button>
+    </div>
+    <div id="tokenPanel" class="usage-card">Đang đọc dữ liệu local…</div>
+    <p class="muted">Dữ liệu JSONL local của Claude — không phải hạn mức thuê bao. Devin: xem credits trong CLI.</p>
+  </aside>
+</main>
+
+<footer><span>● LOCAL · Không API proxy</span><span id="notice">Sẵn sàng</span></footer>
+
+<dialog id="createDialog">
+  <form method="dialog">
+    <h2 id="dlgTitle">Phiên làm việc mới</h2>
+    <label>Tên phiên<input id="name" required maxlength="100"></label>
+    <p id="newPath"></p><p id="newMode"></p>
+    <div class="actions"><button value="cancel" formnovalidate>Hủy</button><button class="primary" value="ok">Tạo phiên</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirmDialog">
+  <form method="dialog">
+    <h2 id="cfTitle">Xác nhận</h2>
+    <p id="cfMsg"></p>
+    <div class="actions"><button value="cancel">Hủy</button><button class="danger" value="ok">Xóa</button></div>
+  </form>
+</dialog>
+
+<dialog id="remoteDialog">
+  <form method="dialog">
+    <h2>Termius / Remote</h2>
+    <div id="remoteInfo"></div>
+    <div class="actions"><button value="ok" class="primary">Đóng</button></div>
+  </form>
+</dialog>
+
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="renderer.js"></script>
+<script src="chat.js"></script>
+<script src="quota.js"></script>
+<script src="usage-ui.js"></script>
+</body>
+</html>

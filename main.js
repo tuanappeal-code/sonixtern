@@ -1,0 +1,334 @@
+'use strict';
+// Sonix Terminal 3.0 — Electron main process.
+// Chỉ quản lý PTY + phiên + IPC; không có API proxy, không đọc credential.
+const {app,BrowserWindow,ipcMain,dialog,Tray,Menu,clipboard}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),os=require('node:os');
+const pty=require('node-pty');
+const cli=require('./cli');
+
+const AGENTS=['claude','devin','powershell'];
+const MODES=['manual','edit','auto','full'];
+// manual = để CLI dùng mặc định của chính nó (không truyền cờ).
+const PERMISSION_ARGS={
+  claude:{manual:[],edit:['--permission-mode','acceptEdits'],auto:['--permission-mode','auto'],full:['--permission-mode','bypassPermissions']},
+  devin:{manual:[],edit:['--permission-mode','accept-edits'],auto:['--permission-mode','smart'],full:['--permission-mode','dangerous']},
+  powershell:{manual:[],edit:[],auto:[],full:[]}
+};
+
+let win,store,remote,tray,cliInfo;
+const live=new Map();
+let state={root:'H:\\CODE',sessions:[]};
+
+// ---------- state: atomic write + corrupt-file quarantine ----------
+function save(){
+  try{
+    const tmp=store+'.tmp';
+    fs.writeFileSync(tmp,JSON.stringify(state,null,2));
+    fs.renameSync(tmp,store);
+  }catch(e){console.error('Không lưu được workspace:',e.message)}
+}
+function load(){
+  let ok=false;
+  try{state=JSON.parse(fs.readFileSync(store,'utf8'));ok=true}catch{}
+  if(!ok){
+    try{if(fs.existsSync(store))fs.renameSync(store,store+'.corrupt-'+Date.now())}catch{}
+    state={root:'H:\\CODE',sessions:[]};
+  }
+  if(typeof state.root!=='string'||!state.root)state.root='H:\\CODE';
+  state.sessions=(Array.isArray(state.sessions)?state.sessions:[]).filter(s=>s&&AGENTS.includes(s.agent));
+}
+function get(id){const s=state.sessions.find(x=>x.id===id);if(!s)throw Error('Không tìm thấy phiên');return s}
+function snapshot(){return {...state,sessions:state.sessions.map(s=>({...s,running:live.has(s.id),remote:!!live.get(s.id)?.remote,seconds:s.seconds+(live.has(s.id)?Math.floor((Date.now()-live.get(s.id).start)/1000):0)}))}}
+
+// ---------- CLI launch spec ----------
+function argsFor(s,resume){
+  const a=[...(PERMISSION_ARGS[s.agent]?.[s.mode]||[])];
+  if(s.agent==='claude'){
+    if(resume){
+      if(s.cliSessionId&&/^[0-9a-f-]{8,}$/i.test(s.cliSessionId))a.push('--resume',s.cliSessionId);
+      else a.push('--continue');
+    }else{
+      if(!s.cliSessionId)s.cliSessionId=crypto.randomUUID();
+      a.push('--session-id',s.cliSessionId);
+    }
+  }else if(s.agent==='devin'&&resume){
+    if(s.cliSessionId&&/^[a-zA-Z0-9_-]+$/.test(s.cliSessionId))a.push('--resume',s.cliSessionId);
+    else a.push('--resume'); // picker tương tác chính thức của Devin CLI
+  }
+  return a;
+}
+function spawnSpec(s,resume){
+  const args=argsFor(s,resume);
+  if(s.agent==='powershell')return{file:'powershell.exe',args:['-NoLogo','-NoProfile']};
+  // claude/devin là npm shim trên PATH → để cmd tự resolve (claude.cmd), tránh triệt để
+  // lỗi định dạng ngoặc của cmd /c + node-pty. cmd /s giữ nguyên dòng lệnh.
+  return{file:'cmd.exe',args:['/d','/s','/c',`${s.agent} ${args.join(' ')}`]};
+}
+
+// ---------- phiên cũ của CLI (lịch sử hội thoại chính thức) ----------
+// Claude Code lưu hội thoại ở ~/.claude/projects/<slug>/<uuid>.jsonl
+// slug: mọi ký tự không phải [A-Za-z0-9] → '-'   (H:\CODE → H--CODE)
+function claudeProjectDir(cwd){
+  const slug=cwd.replace(/[^a-zA-Z0-9]/g,'-');
+  return path.join(process.env.CLAUDE_CONFIG_DIR||path.join(require('node:os').homedir(),'.claude'),'projects',slug);
+}
+async function claudeSessions(cwd){
+  const dir=claudeProjectDir(cwd),out=[];
+  let files;
+  try{files=await fs.promises.readdir(dir)}catch{return out}
+  for(const f of files){
+    if(!f.endsWith('.jsonl'))continue;
+    const p=path.join(dir,f);
+    try{
+      const st=await fs.promises.stat(p);
+      if(!st.isFile())continue;
+      // đọc ~24KB đầu để lấy message user đầu tiên làm tiêu đề
+      const fd=await fs.promises.open(p,'r');
+      const buf=Buffer.alloc(24576);const {bytesRead}=await fd.read(buf,0,24576,0);await fd.close();
+      let title='';
+      for(const line of buf.toString('utf8',0,bytesRead).split('\n')){
+        let r;try{r=JSON.parse(line)}catch{continue}
+        if(r.type==='summary'&&r.summary){title=r.summary;break}
+        if(r.type==='user'&&r.message){
+          const c=r.message.content;
+          const txt=typeof c==='string'?c:(Array.isArray(c)?c.map(x=>x?.text||'').join(' '):'');
+          if(txt&&txt.trim()&&!txt.startsWith('<')){title=txt.trim().replace(/\s+/g,' ').slice(0,80);break}
+        }
+      }
+      out.push({id:f.replace(/\.jsonl$/,''),title:title||'(không tiêu đề)',mtime:st.mtimeMs,size:st.size});
+    }catch{}
+  }
+  return out.sort((a,b)=>b.mtime-a.mtime).slice(0,60);
+}
+// Devin: liệt kê bằng TUI `devin list` (nguồn chính thức của CLI), quét màn hình rồi đóng.
+function parseDevinList(buf){
+  const plain=buf.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][0-9A-B]|\x1b[=>]/g,'').replace(/\r/g,'\n');
+  const out=[],seen=new Set();
+  for(const line of plain.split('\n')){
+    const m=line.match(/^\s*[❭·•*›\s]?\s*(.{4,100}?)\s{2,}([a-z]+(?:-[a-z]+)+)\s{2,}\S*\s+.{0,24}?(just now|\d+\s*[smhdwy]\s*ago)/);
+    if(m&&!seen.has(m[2])){seen.add(m[2]);out.push({id:m[2],title:m[1].replace(/[•❭·⣀]/g,'').trim(),when:m[3],mtime:0,size:0})}
+  }
+  return out.slice(0,40);
+}
+function devinSessions(){
+  return new Promise(resolve=>{
+    const found=(cliInfo&&cliInfo.devin?.found)?cliInfo.devin:cli.findExecutable('devin');
+    if(!found?.found)return resolve([]);
+    let buf='',done=false;
+    const finish=v=>{if(done)return;done=true;resolve(v)};
+    let t;
+    try{t=pty.spawn(found.path,['list'],{name:'xterm-256color',cols:130,rows:44,cwd:state.root,env:{...process.env}})}
+    catch{return resolve([])}
+    t.onData(d=>{buf+=d});
+    setTimeout(()=>{try{t.write('q')}catch{}},3000);
+    setTimeout(()=>{try{t.write('\x1b')}catch{}},3600);
+    setTimeout(()=>{try{t.kill()}catch{};finish(parseDevinList(buf))},5200);
+    setTimeout(()=>finish(parseDevinList(buf)),9000);
+  });
+}
+ipcMain.handle('cli-sessions',async(_,id)=>{
+  const s=get(id);
+  if(s.agent==='claude')return {agent:'claude',sessions:await claudeSessions(s.cwd)};
+  if(s.agent==='devin')return {agent:'devin',sessions:await devinSessions()};
+  return {agent:s.agent,sessions:[]};
+});
+ipcMain.handle('cli-session-remove',async(_,id,sid)=>{
+  const s=get(id);
+  if(!/^[a-zA-Z0-9_-]+$/.test(String(sid)))throw Error('ID phiên không hợp lệ');
+  if(s.agent==='claude'){
+    const dir=claudeProjectDir(s.cwd),file=path.join(dir,sid+'.jsonl');
+    if(path.dirname(file)!==dir)throw Error('Đường dẫn không hợp lệ');
+    await fs.promises.unlink(file);
+    try{const sub=path.join(dir,sid);const st=await fs.promises.stat(sub);if(st.isDirectory())await fs.promises.rm(sub,{recursive:true,force:true})}catch{}
+    return true;
+  }
+  if(s.agent==='devin'){
+    const found=(cliInfo&&cliInfo.devin?.found)?cliInfo.devin:cli.findExecutable('devin');
+    if(!found?.found)throw Error('Không tìm thấy devin CLI');
+    return await new Promise((resolve,reject)=>{
+      let out='',done=false;
+      const t=pty.spawn(found.path,['rm',sid],{name:'xterm-256color',cols:100,rows:30,cwd:state.root,env:{...process.env}});
+      t.onData(d=>{out+=d;if(/\(y\/n\)|confirm|delete/i.test(out)&&!/deleted|removed/i.test(out)){try{t.write('y\r')}catch{}}});
+      t.onExit(()=>{if(!done){done=true;resolve(true)}});
+      setTimeout(()=>{if(!done){done=true;try{t.kill()}catch{};resolve(true)}},10000);
+    });
+  }
+  throw Error('Agent không hỗ trợ xóa phiên');
+});
+// start với resume vào một phiên CLI cụ thể
+ipcMain.handle('cli-session-bind',(_,id,sid)=>{
+  const s=get(id);
+  if(!['claude','devin'].includes(s.agent))throw Error('Agent không hỗ trợ');
+  if(!/^[a-zA-Z0-9_-]+$/.test(String(sid)))throw Error('ID phiên không hợp lệ');
+  s.cliSessionId=sid;save();return true;
+});
+
+// ---------- submit: chờ output lắng (adaptive) rồi mới gửi Enter MỘT lần ----------
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function waitForQuiet(rec,{quiet=220,min=300,max=6000}={}){
+  return new Promise(resolve=>{
+    const t0=Date.now();
+    (function poll(){
+      const elapsed=Date.now()-t0,silence=Date.now()-rec.lastOutputAt;
+      if((elapsed>=min&&silence>=quiet)||elapsed>=max)return resolve(elapsed<max);
+      setTimeout(poll,40);
+    })();
+  });
+}
+
+// ---------- app ----------
+const gotLock=app.requestSingleInstanceLock();
+if(!gotLock)app.exit(0);
+app.on('second-instance',()=>{if(win){win.show();win.focus()}});
+
+app.whenReady().then(async()=>{
+  const portableDir=process.env.PORTABLE_EXECUTABLE_DIR;
+  const dataDir=portableDir?path.join(portableDir,'SonixTerminal-data'):app.getPath('userData');
+  fs.mkdirSync(dataDir,{recursive:true});
+  store=path.join(dataDir,'workspace.json');
+  load();
+
+  win=new BrowserWindow({
+    icon:path.join(__dirname,'assets/icon.png'),
+    title:`Sonix Terminal ${app.getVersion()}`,
+    width:1360,height:860,minWidth:900,minHeight:560,
+    backgroundColor:'#0d1117',show:false,
+    webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}
+  });
+  win.once('ready-to-show',()=>win.show());
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.on('will-navigate',e=>e.preventDefault());
+  Menu.setApplicationMenu(null);
+  win.loadFile('index.html');
+
+  remote=require('./remote')({snapshot,live,notify:()=>{if(!win.isDestroyed())win.webContents.send('remote-change')}});
+  cli.detect().then(v=>{cliInfo=v;if(!win.isDestroyed())win.webContents.send('cli-status',v)});
+
+  tray=new Tray(path.join(__dirname,'assets/icon.png'));
+  tray.setToolTip('Sonix Terminal 3.0');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {label:'Mở Sonix',click:()=>win.show()},
+    {label:'Thoát và dừng mọi phiên',click:()=>{
+      if(dialog.showMessageBoxSync(win,{type:'warning',buttons:['Hủy','Thoát'],defaultId:0,cancelId:0,message:'Dừng tất cả phiên đang chạy?'})===1){app.closing=true;app.quit()}
+    }}
+  ]));
+  tray.on('double-click',()=>win.show());
+  win.on('close',e=>{if(!app.closing){e.preventDefault();win.hide()}});
+});
+
+app.on('before-quit',()=>{
+  app.closing=true;
+  for(const [id,p] of live){
+    try{get(id).seconds+=Math.floor((Date.now()-p.start)/1000)}catch{}
+    live.delete(id);try{p.term.kill()}catch{}
+  }
+  if(store)save();
+  remote?.close();
+});
+app.on('window-all-closed',()=>app.quit());
+
+// ---------- IPC ----------
+ipcMain.handle('state',()=>snapshot());
+ipcMain.handle('remote',()=>({ready:remote?.ready,dir:remote?.dir}));
+ipcMain.handle('cli-status',(_,force)=>force?cli.detect(true).then(v=>(cliInfo=v,v)):cliInfo?cliInfo:cli.detect().then(v=>(cliInfo=v,v)));
+ipcMain.handle('clipboard-read',()=>clipboard.readText());
+// Ảnh trong clipboard → lưu PNG vào %TEMP%\sonix-clips → trả đường dẫn để chèn vào composer (CLI đọc file path)
+ipcMain.handle('clipboard-read-image',async()=>{
+  const img=clipboard.readImage();
+  if(img.isEmpty())return null;
+  const dir=path.join(os.tmpdir(),'sonix-clips');
+  await fs.promises.mkdir(dir,{recursive:true});
+  const p=path.join(dir,`img-${Date.now()}.png`);
+  await fs.promises.writeFile(p,img.toPNG());
+  return {path:p,bytes:img.toPNG().length};
+});
+ipcMain.handle('clipboard-write',(_,text)=>{if(typeof text==='string'&&text.length<=100000)clipboard.writeText(text)});
+ipcMain.handle('folder',async()=>{
+  const r=await dialog.showOpenDialog(win,{properties:['openDirectory']});
+  if(!r.canceled){state.root=r.filePaths[0];save()}
+  return snapshot();
+});
+ipcMain.handle('projects',()=>{
+  try{return fs.readdirSync(state.root,{withFileTypes:true}).filter(x=>x.isDirectory()&&!x.isSymbolicLink()).map(x=>x.name)}
+  catch{return[]}
+});
+ipcMain.handle('create',(_,d)=>{
+  if(!d||!AGENTS.includes(d.agent)||!MODES.includes(d.mode))throw Error('Cấu hình không hợp lệ');
+  const cwd=fs.realpathSync(String(d.cwd));
+  if(!fs.statSync(cwd).isDirectory())throw Error('Thư mục không hợp lệ');
+  const root=fs.realpathSync(state.root);
+  const rel=path.relative(root,cwd);
+  if((rel==='..'||rel.startsWith('..'+path.sep))||path.isAbsolute(rel))throw Error('Ngoài workspace');
+  const s={id:crypto.randomUUID(),name:String(d.name||'').slice(0,100)||d.agent,agent:d.agent,cwd,mode:d.mode,created:Date.now(),seconds:0,starts:0,cliSessionId:null};
+  state.sessions.push(s);save();return s;
+});
+ipcMain.handle('start',(_,id,resume)=>{
+  const s=get(id);
+  if(live.has(id))return{started:false,reason:'running'};
+  if(s.mode==='full'&&dialog.showMessageBoxSync(win,{type:'warning',buttons:['Hủy','Cho phép toàn quyền'],defaultId:0,cancelId:0,message:'AI có thể sửa hoặc xóa file ngoài dự án. Chỉ tiếp tục nếu bạn tin tưởng source.'})!==1)return{started:false,reason:'declined'};
+  const spec=spawnSpec(s,!!resume);
+  const term=pty.spawn(spec.file,spec.args,{name:'xterm-256color',cols:100,rows:30,cwd:s.cwd,env:{...process.env}});
+  const rec={term,start:Date.now(),history:'',remote:null,lastOutputAt:Date.now(),submitting:false};
+  live.set(id,rec);
+  s.starts++;save();
+  term.onData(data=>{
+    rec.lastOutputAt=Date.now();
+    rec.history=(rec.history+data).slice(-250000);
+    remote?.output(id,data);
+    if(!win.isDestroyed())win.webContents.send('output',id,data);
+  });
+  term.onExit(()=>{
+    if(live.get(id)!==rec)return;
+    remote?.exit(id);live.delete(id);
+    s.seconds+=Math.floor((Date.now()-rec.start)/1000);save();
+    if(!win.isDestroyed())win.webContents.send('exit',id);
+  });
+  return{started:true};
+});
+ipcMain.handle('stop',(_,id)=>{const p=live.get(id);if(p)p.term.kill()});
+ipcMain.handle('rename',(_,id,name)=>{get(id).name=String(name).slice(0,100);save()});
+ipcMain.handle('remove',(_,id)=>{if(live.has(id))throw Error('Dừng phiên trước');state.sessions=state.sessions.filter(x=>x.id!==id);save()});
+ipcMain.handle('mode',(_,id,mode)=>{
+  if(live.has(id))throw Error('Dừng phiên trước');
+  if(!MODES.includes(mode))throw Error('Mode không hợp lệ');
+  get(id).mode=mode;save();
+});
+ipcMain.on('input',(_,id,data)=>{if(typeof data==='string'&&!live.get(id)?.remote){try{live.get(id)?.term.write(data)}catch{}}});
+ipcMain.on('resize',(_,id,c,r)=>{const p=live.get(id);if(p&&!p.remote&&Number.isInteger(c)&&Number.isInteger(r)&&c>0&&r>0&&c<500&&r<500){try{p.term.resize(c,r)}catch{}}});
+
+let usageCache,usagePending;
+ipcMain.handle('token-usage',(_,force)=>{
+  if(usagePending)return usagePending;
+  if(!force&&usageCache&&Date.now()-usageCache.updated<60000)return usageCache;
+  usagePending=require('./usage').scan().then(v=>usageCache=v).finally(()=>usagePending=null);
+  return usagePending;
+});
+
+// Gửi một yêu cầu tới PTY rồi Enter ĐÚNG MỘT LẦN.
+// - bracketed (CLI bật bracketed paste): đóng gói paste → composer nhận text → chờ lắng → '\r'.
+// - không bracketed: "gõ" theo cụm 16 ký tự để tránh bộ lọc paste-burst → chờ lắng → '\r'.
+// Chờ lắng = không có output PTY ≥220ms (min 300ms, tối đa 6s) — thay cho delay cố định 750/1500ms của V2.8
+// vốn khiến '\r' tới quá sớm, bị CLI nuốt vào composer → phải Enter lần hai.
+ipcMain.handle('submit-prompt',async(_,id,text,bracketed)=>{
+  const rec=live.get(id);
+  if(!rec||rec.remote||rec.submitting)throw Error('Phiên không sẵn sàng hoặc Termius đang điều khiển.');
+  if(typeof text!=='string'||!text.trim()||text.length>100000||/[\x00-\x08\x0b-\x1f\x7f]/.test(text))throw Error('Nội dung không hợp lệ hoặc quá dài.');
+  const multi=text.includes('\n');
+  if(multi&&!bracketed)throw Error('CLI chưa hỗ trợ paste nhiều dòng. Gửi một dòng hoặc dùng Terminal.');
+  rec.submitting=true;
+  try{
+    if(bracketed){
+      const body=text.replace(/\n/g,'\r');
+      rec.term.write('\x1b[200~');
+      for(let i=0;i<body.length;i+=4096){rec.term.write(body.slice(i,i+4096));if(i+4096<body.length)await sleep(5)}
+      rec.term.write('\x1b[201~');
+    }else{
+      for(let i=0;i<text.length;i+=16){rec.term.write(text.slice(i,i+16));if(i+16<text.length)await sleep(14)}
+    }
+    await waitForQuiet(rec);
+    if(live.get(id)!==rec||rec.remote)throw Error('Phiên đã thay đổi; kiểm tra Terminal trước khi gửi lại.');
+    rec.term.write('\r');
+    await waitForQuiet(rec,{quiet:120,min:0,max:1200});
+    return{delivered:true};
+  }finally{rec.submitting=false}
+});
