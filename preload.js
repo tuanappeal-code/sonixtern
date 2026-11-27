@@ -1,6 +1,6 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
-const CALLS=['state','folder','projects','create','start','stop','rename','remove','mode','remote','token-usage','submit-prompt','cli-status','clipboard-read','clipboard-read-image','clipboard-write','cli-sessions','cli-session-remove','cli-session-bind'];
+const CALLS=['state','folder','projects','create','start','stop','rename','remove','mode','remote','token-usage','submit-prompt','cli-status','clipboard-read','clipboard-read-image','clipboard-write','cli-sessions','cli-session-remove','cli-session-bind','transcript-read'];
 contextBridge.exposeInMainWorld('sonix',{
   call:(key,...args)=>{
     if(!CALLS.includes(key))throw Error('Invalid action');

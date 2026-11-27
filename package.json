@@ -1,6 +1,6 @@
 {
   "name": "sonix-terminal",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Native AI terminal workspace",
   "main": "main.js",
   "scripts": {

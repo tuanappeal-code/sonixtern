@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.2
+
+### Mới
+- **📜 Hội thoại**: nút trên toolbar mở khung xem toàn bộ hội thoại — TUI (Ink) chỉ vẽ phần vừa màn hình nên không cuộn được trong terminal; giờ đọc transcript thật của CLI (Devin `%APPDATA%\devin\cli\transcripts\<id>.json` · Claude `~/.claude/projects/<slug>/<id>.jsonl`). Phiên Devin chưa bind → đoán transcript mới nhất.
+- **⟳ Vẽ lại**: resize nudge buộc ConPTY/TUI repaint khi màn hình như "đứng".
+
+### Sửa lỗi
+- **Nút Xóa phiên cũ (Devin) không tác dụng**: `devin rm <sid>` không có `--force` → prompt xác nhận treo → timeout báo success giả; spawn sai cwd (`state.root` thay vì `s.cwd` — devin session là per-directory). Giờ `devin rm --force <sid>` đúng cwd, báo lỗi thật ("no session found…") thay vì success giả.
+- **`devin list`/`devinSessions` sai thư mục**: giờ dùng `s.cwd` của phiên.
+- **Phiên "đứng" khi cửa sổ bị che**: `backgroundThrottling:false` — Electron mặc định throttle renderer khi occluded/minimized → xterm ngừng vẽ trông như đứng.
+
 ## 3.0.1
 
 ### Sửa lỗi

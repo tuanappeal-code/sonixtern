@@ -110,14 +110,14 @@ function parseDevinList(buf){
   }
   return out.slice(0,40);
 }
-function devinSessions(){
+function devinSessions(cwd){
   return new Promise(resolve=>{
     const found=(cliInfo&&cliInfo.devin?.found)?cliInfo.devin:cli.findExecutable('devin');
     if(!found?.found)return resolve([]);
     let buf='',done=false;
     const finish=v=>{if(done)return;done=true;resolve(v)};
     let t;
-    try{t=pty.spawn(found.path,['list'],{name:'xterm-256color',cols:130,rows:44,cwd:state.root,env:{...process.env}})}
+    try{t=pty.spawn(found.path,['list'],{name:'xterm-256color',cols:130,rows:44,cwd:cwd||state.root,env:{...process.env}})}
     catch{return resolve([])}
     t.onData(d=>{buf+=d});
     setTimeout(()=>{try{t.write('q')}catch{}},3000);
@@ -129,7 +129,7 @@ function devinSessions(){
 ipcMain.handle('cli-sessions',async(_,id)=>{
   const s=get(id);
   if(s.agent==='claude')return {agent:'claude',sessions:await claudeSessions(s.cwd)};
-  if(s.agent==='devin')return {agent:'devin',sessions:await devinSessions()};
+  if(s.agent==='devin')return {agent:'devin',sessions:await devinSessions(s.cwd)};
   return {agent:s.agent,sessions:[]};
 });
 ipcMain.handle('cli-session-remove',async(_,id,sid)=>{
@@ -147,10 +147,16 @@ ipcMain.handle('cli-session-remove',async(_,id,sid)=>{
     if(!found?.found)throw Error('Không tìm thấy devin CLI');
     return await new Promise((resolve,reject)=>{
       let out='',done=false;
-      const t=pty.spawn(found.path,['rm',sid],{name:'xterm-256color',cols:100,rows:30,cwd:state.root,env:{...process.env}});
-      t.onData(d=>{out+=d;if(/\(y\/n\)|confirm|delete/i.test(out)&&!/deleted|removed/i.test(out)){try{t.write('y\r')}catch{}}});
-      t.onExit(()=>{if(!done){done=true;resolve(true)}});
-      setTimeout(()=>{if(!done){done=true;try{t.kill()}catch{};resolve(true)}},10000);
+      const stripAnsi=x=>x.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][0-9A-B]|\x1b[=>]/g,'');
+      // --force bỏ qua prompt xác nhận; cwd=s.cwd vì devin session là per-directory
+      const t=pty.spawn(found.path,['rm','--force',sid],{name:'xterm-256color',cols:100,rows:30,cwd:s.cwd||state.root,env:{...process.env}});
+      t.onData(d=>{out+=d});
+      t.onExit(({exitCode})=>{if(done)return;done=true;
+        const plain=stripAnsi(out);
+        if(exitCode===0&&!/not found|no session|error/i.test(plain))resolve(true);
+        else reject(Error(plain.trim().split('\n').filter(Boolean).slice(-2).join(' ').slice(0,160)||`devin rm thoát mã ${exitCode}`));
+      });
+      setTimeout(()=>{if(!done){done=true;try{t.kill()}catch{};reject(Error('devin rm quá thời gian — thử lại.'))}},12000);
     });
   }
   throw Error('Agent không hỗ trợ xóa phiên');
@@ -161,6 +167,46 @@ ipcMain.handle('cli-session-bind',(_,id,sid)=>{
   if(!['claude','devin'].includes(s.agent))throw Error('Agent không hỗ trợ');
   if(!/^[a-zA-Z0-9_-]+$/.test(String(sid)))throw Error('ID phiên không hợp lệ');
   s.cliSessionId=sid;save();return true;
+});
+
+// ---------- transcript thật của CLI: Devin transcripts/*.json · Claude projects/*.jsonl ----------
+// TUI chỉ vẽ phần vừa màn hình — lịch sử nằm trong file, không cuộn được trong terminal.
+ipcMain.handle('transcript-read',async(_,id)=>{
+  const s=get(id);const MAX=160;
+  if(s.agent==='devin'){
+    const dir=path.join(process.env.APPDATA||path.join(require('node:os').homedir(),'AppData','Roaming'),'devin','cli','transcripts');
+    let sid=s.cliSessionId,note=null;
+    if(!sid){ // phiên chưa bind — đoán transcript mới nhất (thường là phiên đang chạy)
+      try{
+        let bm=0;for(const f of await fs.promises.readdir(dir)){if(!f.endsWith('.json'))continue;const st=await fs.promises.stat(path.join(dir,f));if(st.mtimeMs>bm){bm=st.mtimeMs;sid=f.replace(/\.json$/,'')}}
+        if(sid)note='Phiên chưa có ID — hiển thị transcript mới nhất: '+sid;
+      }catch{}
+    }
+    if(!sid)return{entries:[],note:'Không tìm thấy transcript Devin nào.'};
+    try{
+      const j=JSON.parse(await fs.promises.readFile(path.join(dir,sid+'.json'),'utf8'));
+      const steps=Array.isArray(j.steps)?j.steps:[];
+      const entries=steps.filter(x=>['user','agent','assistant'].includes(x?.source))
+        .map(x=>({who:x.source==='user'?'user':'agent',time:x.timestamp,text:String(x.message||'').slice(0,4000)}));
+      return{entries:entries.slice(-MAX),note};
+    }catch(e){return{entries:[],note:'Không đọc được transcript Devin: '+e.message}}
+  }
+  if(s.agent==='claude'){
+    if(!s.cliSessionId)return{entries:[],note:'Phiên Claude chưa có ID hội thoại.'};
+    let lines;
+    try{lines=(await fs.promises.readFile(path.join(claudeProjectDir(s.cwd),s.cliSessionId+'.jsonl'),'utf8')).split('\n')}
+    catch{return{entries:[],note:'Chưa có file lịch sử Claude cho phiên này.'}}
+    const out=[];
+    for(const ln of lines){
+      let r;try{r=JSON.parse(ln)}catch{continue}
+      const c=r?.message?.content;
+      const t=typeof c==='string'?c:(Array.isArray(c)?c.map(x=>x?.text||'').filter(Boolean).join('\n'):'');
+      if((r.type==='user'||r.type==='assistant')&&t.trim()&&!t.trim().startsWith('<'))
+        out.push({who:r.type==='user'?'user':'agent',time:r.timestamp,text:t.slice(0,4000)});
+    }
+    return{entries:out.slice(-MAX)};
+  }
+  return{entries:[],note:'PowerShell không có transcript.'};
 });
 
 // ---------- submit: chờ output lắng (adaptive) rồi mới gửi Enter MỘT lần ----------
@@ -193,7 +239,7 @@ app.whenReady().then(async()=>{
     title:`Sonix Terminal ${app.getVersion()}`,
     width:1360,height:860,minWidth:900,minHeight:560,
     backgroundColor:'#0d1117',show:false,
-    webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}
+    webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}
   });
   win.once('ready-to-show',()=>win.show());
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));

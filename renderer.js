@@ -201,6 +201,34 @@ $('applyMode').onclick=async()=>{try{await api.call('mode',selected,$('mode').va
 $('start').onclick=()=>start(false).catch(e=>notice(e.message));
 $('resume').onclick=()=>start(true).catch(e=>notice(e.message));
 $('stop').onclick=()=>api.call('stop',selected).catch(e=>notice(e.message));
+// 📜 Hội thoại: đọc transcript THẬT của CLI (TUI không cho cuộn lịch sử)
+$('transcript').onclick=async()=>{
+  const s=current();if(!s)return;
+  const box=$('transcriptBody');
+  box.replaceChildren(el('p','Đang đọc bản ghi của CLI…','muted'));
+  $('transcriptDialog').showModal();
+  try{
+    const r=await api.call('transcript-read',s.id);
+    box.replaceChildren();
+    if(r.note)box.append(el('p',r.note,'muted'));
+    if(!r.entries?.length&&!r.note)box.append(el('p','Chưa có nội dung hội thoại.','muted'));
+    for(const e of r.entries||[]){
+      const d=el('div','','msg '+e.who);
+      const tm=e.time?new Date(e.time).toLocaleString('vi-VN'):'';
+      d.append(el('small',(e.who==='user'?'Bạn':names[s.agent]||'Agent')+(tm?' · '+tm:'')),el('pre',e.text));
+      box.append(d);
+    }
+    box.scrollTop=box.scrollHeight;
+  }catch(e){box.replaceChildren(el('p',e.message,'muted'))}
+};
+// ⟳ Vẽ lại: resize nudge — buộc ConPTY/TUI repaint khi màn hình như "đứng"
+$('repaint').onclick=()=>{
+  const s=current(),t=s&&terms.get(s.id);
+  if(!s||!t)return;
+  try{t.fit.fit()}catch{}
+  api.resize(s.id,t.term.cols,t.term.rows);
+  notice('Đã yêu cầu CLI vẽ lại màn hình.');
+};
 $('mode').onchange=()=>{$('modeHelp').textContent=modeHelp[$('mode').value]};
 $('folder').onclick=async()=>{state=await api.call('folder');await projects();render()};
 $('new').onclick=()=>{

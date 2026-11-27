@@ -46,6 +46,8 @@
       <button id="start" class="btn-run" title="Mở phiên mới">▶ Mở</button>
       <button id="resume" title="Khôi phục hội thoại trước qua CLI chính thức">↻ Resume</button>
       <button id="stop" title="Dừng phiên">■ Dừng</button>
+      <button id="transcript" title="Xem toàn bộ hội thoại (đọc bản ghi của CLI — TUI không cho cuộn)">📜 Hội thoại</button>
+      <button id="repaint" title="Vẽ lại màn hình khi thấy terminal đứng">⟳ Vẽ lại</button>
     </div>
     <div id="terminals"></div>
     <div id="empty">Chọn hoặc tạo phiên để mở Terminal thật.</div>
@@ -109,6 +111,14 @@
     <h2 id="cfTitle">Xác nhận</h2>
     <p id="cfMsg"></p>
     <div class="actions"><button value="cancel">Hủy</button><button class="danger" value="ok">Xóa</button></div>
+  </form>
+</dialog>
+
+<dialog id="transcriptDialog" class="wide">
+  <form method="dialog">
+    <h2>Hội thoại — bản ghi của CLI</h2>
+    <div id="transcriptBody" class="transcript-body"></div>
+    <div class="actions"><button value="ok" class="primary">Đóng</button></div>
   </form>
 </dialog>
 
