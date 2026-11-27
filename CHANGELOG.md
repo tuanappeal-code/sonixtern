@@ -1,3 +1,12 @@
+# Changelog
+
+## 3.0.1
+
+### Sửa lỗi
+- **Enter 2 lần khi CLI đang bận**: `\r` bị nuốt khi agent đang Thinking/xử lý (text nằm im trong composer của CLI). Thêm `confirmSubmitted` — xác minh bằng con trỏ TUI trên buffer xterm: nếu đuôi prompt vẫn nằm tại dòng con trỏ (composer) → chờ màn hình tĩnh ~3s → tự bấm Enter hộ qua kênh `input` hiện có, lặp tới 90s → prompt tự chạy khi CLI rảnh (= queue). Báo trạng thái thật; nếu quá 90s vẫn bận → hướng dẫn bấm Enter trong Terminal.
+- Giảm chờ trước `\r` khi CLI bận (waitForQuiet max 6s → 2.5s) — hết độ trễ cảm giác.
+- E2E verify trên Devin thật: text vào composer → detect pending → auto `\r` → queued/submitted.
+
 # Changelog 3.0 (từ 2.8)
 
 ## Sửa lỗi

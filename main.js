@@ -325,7 +325,7 @@ ipcMain.handle('submit-prompt',async(_,id,text,bracketed)=>{
     }else{
       for(let i=0;i<text.length;i+=16){rec.term.write(text.slice(i,i+16));if(i+16<text.length)await sleep(14)}
     }
-    await waitForQuiet(rec);
+    await waitForQuiet(rec,{max:2500}); // CLI bận → không chờ lâu; \r có thể bị nuốt, renderer sẽ retry theo màn hình
     if(live.get(id)!==rec||rec.remote)throw Error('Phiên đã thay đổi; kiểm tra Terminal trước khi gửi lại.');
     rec.term.write('\r');
     await waitForQuiet(rec,{quiet:120,min:0,max:1200});

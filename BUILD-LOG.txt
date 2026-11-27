@@ -1,6 +1,6 @@
-Sonix clean build 3.0 2026-11-27T08:52:58.463Z
+Sonix clean build 3.0 2026-11-27T14:12:19.779Z
 Node v26.13.0 / x64
-Clean staging: C:\Users\manht\AppData\Local\Temp\sonix30-CFsqEa
+Clean staging: C:\Users\manht\AppData\Local\Temp\sonix30-fUNltb
 > C:\Program Files\nodejs\node.exe --check main.js
 > C:\Program Files\nodejs\node.exe --check preload.js
 > C:\Program Files\nodejs\node.exe --check cli.js
@@ -14,12 +14,12 @@ Clean staging: C:\Users\manht\AppData\Local\Temp\sonix30-CFsqEa
 Installing clean dependencies (no Python / native compilation)...
 > C:\WINDOWS\system32\cmd.exe /d /s /c npm.cmd install --ignore-scripts --no-audit --no-fund --prefer-online --cache .npm-cache
 
-added 323 packages in 12s
+added 323 packages in 15s
 npm warn Unknown env config "build-from-source". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 npm warn deprecated rimraf@2.6.3: Rimraf versions prior to v4 are no longer supported
 npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
-npm warn deprecated boolean@3.2.0: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated boolean@3.2.0: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 npm notice
 npm notice New major version of npm available! 11.20.0 -> 12.2.3
 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
@@ -33,7 +33,7 @@ npm warn Unknown env config "build-from-source". This will stop working in the n
 Packaging Windows Portable...
 > C:\WINDOWS\system32\cmd.exe /d /s /c npm.cmd run dist
 
-> sonix-terminal@3.0.0 dist
+> sonix-terminal@3.0.1 dist
 > electron-builder --win portable --x64
 
   • electron-builder  version=26.18.0 os=10.0.26300
@@ -41,8 +41,8 @@ Packaging Windows Portable...
   • skipped dependencies rebuild  reason=npmRebuild is set to false
   • packaging       platform=win32 arch=x64 electron=39.0.0 appOutDir=dist-3.0\win-unpacked
   • downloaded      label=electron progress=100%
-  • downloaded electron zip extracted successfully  output=C:\Users\manht\AppData\Local\Temp\sonix30-CFsqEa\dist-3.0\win-unpacked
-  • searching for node modules  pm=npm searchDir=C:\Users\manht\AppData\Local\Temp\sonix30-CFsqEa
+  • downloaded electron zip extracted successfully  output=C:\Users\manht\AppData\Local\Temp\sonix30-fUNltb\dist-3.0\win-unpacked
+  • searching for node modules  pm=npm searchDir=C:\Users\manht\AppData\Local\Temp\sonix30-fUNltb
   • updating asar integrity executable resource  executablePath=dist-3.0\win-unpacked\Sonix Terminal.exe
   • no code signing certificate configured, signing is skipped  path=dist-3.0\win-unpacked\Sonix Terminal.exe
   • no code signing certificate configured, signing is skipped  path=dist-3.0\win-unpacked\resources\app.asar.unpacked\node_modules\node-pty\third_party\conpty\1.23.251008001\win10-x64\OpenConsole.exe
@@ -52,10 +52,11 @@ Packaging Windows Portable...
   • no code signing certificate configured, signing is skipped  path=dist-3.0\win-unpacked\resources\app.asar.unpacked\node_modules\node-pty\prebuilds\win32-arm64\winpty-agent.exe
   • no code signing certificate configured, signing is skipped  path=dist-3.0\win-unpacked\resources\app.asar.unpacked\node_modules\node-pty\prebuilds\win32-arm64\conpty\OpenConsole.exe
   • building        target=portable file=dist-3.0\SonixTerminal-3.0-Portable.exe archs=x64
-  • no code signing certificate configured, signing is skipped  path=C:\Users\manht\AppData\Local\Temp\t-QKIjhF\elevate-staging-1\resources\elevate.exe
+  • no code signing certificate configured, signing is skipped  path=C:\Users\manht\AppData\Local\Temp\t-DPVF8R\elevate-staging-1\resources\elevate.exe
   • no code signing certificate configured, signing is skipped  path=dist-3.0\SonixTerminal-3.0-Portable.exe
 npm warn Unknown env config "build-from-source". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
-> C:\Users\manht\AppData\Local\Temp\sonix30-CFsqEa\dist-3.0\win-unpacked\Sonix Terminal.exe C:\Users\manht\AppData\Local\Temp\sonix30-CFsqEa\check-native.cjs
+> C:\Users\manht\AppData\Local\Temp\sonix30-fUNltb\dist-3.0\win-unpacked\Sonix Terminal.exe C:\Users\manht\AppData\Local\Temp\sonix30-fUNltb\check-native.cjs
 PTY check: true
-SHA-256: 4004f884613e2d20df7df1c3866d707a234340411a5f7804fc92e7c6a9e77671
-SUCCESS: H:\SonixTerminal-3.0\dist-3.0\SonixTerminal-3.0-Portable.exe
+BUILD FAILED: EBUSY: resource busy or locked, rename 'H:\SonixTerminal-3.0\dist-3.0\SonixTerminal-3.0-Portable.exe' -> 'H:\SonixTerminal-3.0\dist-3.0\SonixTerminal-3.0-Portable.exe.backup-1795788859161'
+Diagnostic staging retained: C:\Users\manht\AppData\Local\Temp\sonix30-fUNltb
+See H:\SonixTerminal-3.0\BUILD-LOG.txt

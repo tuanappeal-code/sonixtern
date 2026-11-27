@@ -52,6 +52,38 @@ $('pasteBtn').onclick=async()=>{
   }catch(e){notice('Không đọc được clipboard: '+e.message)}
 };
 
+// --- Xác minh submit bằng màn hình (buffer xterm thật) ---
+// Khi text còn nằm trong composer của CLI, con trỏ TUI nằm ngay trên dòng chứa đuôi text.
+// Sau khi submit composer rỗng → con trỏ về đầu composer/placeholder → không còn fragment.
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function tailLines(term,n){
+  const b=term.buffer.active,L=[];
+  for(let j=Math.max(0,b.length-n);j<b.length;j++){const l=b.getLine(j);L.push(l?l.translateToString(true):'')}
+  return L;
+}
+function composerPending(term,frag){
+  const b=term.buffer.active;
+  for(const y of [b.viewportY+b.cursorY,b.cursorY]){ // cursorY tùy phiên bản là viewport- hoặc buffer-relative
+    const l=b.getLine(y);
+    if(l&&l.translateToString(true).includes(frag))return true;
+  }
+  return false;
+}
+// Khi CLI bận, Enter bị bỏ qua — chờ màn hình TĨNH (~3s không đổi) rồi bấm Enter hộ → prompt tự chạy khi CLI rảnh.
+async function confirmSubmitted(id,term,prompt){
+  const frag=prompt.replace(/\s+/g,' ').trim().slice(-24);
+  if(frag.length<4)return true;
+  const t0=Date.now();let snap='',stable=0;
+  while(Date.now()-t0<90000){
+    if(!terms.has(id)||!composerPending(term,frag))return true;
+    const s2=tailLines(term,12).join('\n');
+    stable=s2===snap?stable+1:0;snap=s2;
+    if(stable>=2){api.input(id,'\r');stable=0}
+    await sleep(1500);
+  }
+  return !composerPending(term,frag);
+}
+
 async function sendPrompt(){
   const s=current();
   if(!s?.running||s.remote)return;
@@ -65,7 +97,10 @@ async function sendPrompt(){
   try{
     await api.call('submit-prompt',s.id,prompt,bracketed);
     if(c.draft===value||c.draft===prompt){c.draft='';if(selected===s.id)$('draft').value=''}
-    notice('Đã chuyển yêu cầu vào phiên (text + Enter một lần).');
+    notice('Đang xác nhận CLI nhận lệnh…');
+    const ok=await confirmSubmitted(s.id,t,prompt);
+    notice(ok?'Đã chuyển yêu cầu vào phiên (text + Enter một lần).'
+      :'CLI đang bận lâu — yêu cầu nằm sẵn trong composer của CLI, bấm Enter trong Terminal khi nó rảnh.');
   }catch(e){
     notice(e.message); // giữ nguyên draft khi thất bại
   }finally{
