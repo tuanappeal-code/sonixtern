@@ -15,8 +15,7 @@ function aclLockdown(target){
 
 module.exports=function broker({snapshot,live,notify}){
   const dir=path.join(os.homedir(),'.sonix-remote');
-  fs.mkdirSync(dir,{recursive:true});
-  aclLockdown(dir);
+  try{fs.mkdirSync(dir,{recursive:true});aclLockdown(dir)}catch(e){console.error('Remote dir:',e.message)}
   const token=crypto.randomBytes(32).toString('hex');
   const clients=new Set();
   let ready=false,server;
@@ -57,23 +56,29 @@ module.exports=function broker({snapshot,live,notify}){
         }else if(c.session){
           const rec=live.get(c.session);
           if(!rec||rec.remote!==c)continue;
-          if(msg.type==='input'&&typeof msg.data==='string'&&msg.data.length<INPUT_LIMIT)rec.term.write(msg.data);
-          if(msg.type==='resize'&&Number.isInteger(msg.cols)&&Number.isInteger(msg.rows)&&msg.cols>0&&msg.cols<500&&msg.rows>0&&msg.rows<500)rec.term.resize(msg.cols,msg.rows);
+          if(msg.type==='input'&&typeof msg.data==='string'&&msg.data.length<INPUT_LIMIT){try{rec.term.write(msg.data)}catch{}}
+          if(msg.type==='resize'&&Number.isInteger(msg.cols)&&Number.isInteger(msg.rows)&&msg.cols>0&&msg.cols<500&&msg.rows>0&&msg.rows<500){try{rec.term.resize(msg.cols,msg.rows)}catch{}}
           if(msg.type==='detach'){const p=live.get(c.session);if(p&&p.remote===c){p.remote=null;c.session=null;send(c,{type:'detached'});notify()}}
         }
       }
     });
   });
   server.on('error',e=>console.error('Remote broker:',e.message));
+  const conn=path.join(dir,'connection.json');
+  const writeConn=()=>{
+    try{
+      fs.writeFileSync(conn,JSON.stringify({port:server.address().port,token}));
+      aclLockdown(conn);
+      ready=true;
+    }catch(e){console.error('Remote conn write:',e.message)}
+  };
   server.listen(0,'127.0.0.1',()=>{
     try{fs.copyFileSync(path.join(__dirname,'remote-client.js'),path.join(dir,'remote-client.js'))}catch{}
-    const conn=path.join(dir,'connection.json');
-    fs.writeFileSync(conn,JSON.stringify({port:server.address().port,token}));
-    aclLockdown(conn);
-    ready=true;
+    writeConn();
   });
   return {
     dir,
+    retry:writeConn,
     get ready(){return ready},
     output(id,data){for(const c of clients)if(c.session===id)send(c,{type:'output',data})},
     exit(id){for(const c of clients)if(c.session===id){send(c,{type:'exit'});c.end()}},

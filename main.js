@@ -229,7 +229,7 @@ app.on('window-all-closed',()=>app.quit());
 
 // ---------- IPC ----------
 ipcMain.handle('state',()=>snapshot());
-ipcMain.handle('remote',()=>({ready:remote?.ready,dir:remote?.dir}));
+ipcMain.handle('remote',()=>{if(remote&&!remote.ready)remote.retry?.();return{ready:remote?.ready,dir:remote?.dir}});
 ipcMain.handle('cli-status',(_,force)=>force?cli.detect(true).then(v=>(cliInfo=v,v)):cliInfo?cliInfo:cli.detect().then(v=>(cliInfo=v,v)));
 ipcMain.handle('clipboard-read',()=>clipboard.readText());
 // Ảnh trong clipboard → lưu PNG vào %TEMP%\sonix-clips → trả đường dẫn để chèn vào composer (CLI đọc file path)
