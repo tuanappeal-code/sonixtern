@@ -14,7 +14,26 @@ const modeHelp={
   auto:'Claude auto · Devin smart — tự duyệt các hành động an toàn theo CLI.',
   full:'CẢNH BÁO: bypass toàn bộ xác nhận. AI có thể sửa file ngoài dự án.'
 };
-let state,agent='claude',selected=null,cliInfo=null;
+let state,agent='claude',selected=null,cliInfo=null,stats={};
+const kfmt=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e3?Math.round(n/1e3)+'k':String(n);
+const sizeFmt=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+// Thanh dung lượng ngữ cảnh (giống /context của CLI): token đang dùng / cửa sổ tối đa
+function ctxBar(ctx,max,extra){
+  const pct=Math.min(100,Math.round(ctx/max*100));
+  const w=el('div','','ctx'+(pct>=85?' hot':pct>=60?' warn':''));
+  const bar=el('div','','ctx-bar');const fill=el('i');fill.style.width=pct+'%';bar.append(fill);
+  w.append(bar,el('span',`${kfmt(ctx)} / ${kfmt(max)} · ${pct}%`+(extra?' · '+extra:''),'ctx-txt'));
+  return w;
+}
+async function loadStats(){try{stats=await api.call('session-stats')||{};paintStats()}catch{}}
+function paintStats(){
+  for(const d of document.querySelectorAll('.session[data-id]')){
+    const st=stats[d.dataset.id],slot=d.querySelector('.ctx-slot');if(!slot)continue;
+    if(st&&st.max)slot.replaceChildren(ctxBar(st.ctx,st.max,sizeFmt(st.size)+(st.turns?' · '+st.turns+' lượt':'')));
+    else if(st&&st.size)slot.replaceChildren(el('span','Bản ghi '+sizeFmt(st.size),'ctx-txt'));
+    else slot.replaceChildren(el('span','Chưa có dữ liệu ngữ cảnh','ctx-txt'));
+  }
+}
 const terms=new Map();
 
 function notice(s){$('notice').textContent=s}
@@ -69,6 +88,17 @@ function setupLayout(){
   applyLayoutState();
 }
 
+// ---------- Liquid Glass: viên kính trượt theo tab đang chọn ----------
+function movePill(){
+  const pill=$('tabPill'),a=document.querySelector('#tabs button.active');
+  if(!pill||!a)return;
+  const w=pill.parentElement.getBoundingClientRect(),b=a.getBoundingClientRect();
+  if(!pill.dataset.ready){pill.style.transition='none';requestAnimationFrame(()=>{pill.style.transition='';pill.dataset.ready='1'})}
+  pill.style.width=b.width+'px';pill.style.transform=`translateX(${b.left-w.left}px)`;
+  pill.classList.remove('wobble');void pill.offsetWidth;pill.classList.add('wobble');
+}
+window.addEventListener('resize',()=>requestAnimationFrame(movePill));
+
 // ---------- render ----------
 async function refresh(){state=await api.call('state');render()}
 async function projects(){
@@ -88,12 +118,13 @@ function render(){
     const b=button(icons[a]+' '+names[a],()=>{agent=a;selected=state.sessions.find(s=>s.agent===a)?.id||null;render();fitActive()});
     b.setAttribute('role','tab');if(a===agent)b.className='active';return b;
   }));
+  requestAnimationFrame(movePill);
   const list=state.sessions.filter(s=>s.agent===agent);
   $('sessionCount').textContent=list.length?`(${list.length})`:'';
   $('sessions').replaceChildren(...list.map(s=>{
-    const d=el('div','','session'+(s.id===selected?' active':''));
+    const d=el('div','','session'+(s.id===selected?' active':''));d.dataset.id=s.id;
     d.onclick=()=>{selected=s.id;render()};
-    d.append(el('strong',s.name),el('small',s.cwd),statusLine(s));
+    d.append(el('strong',icons[s.agent]+' '+s.name),el('small',s.cwd),statusLine(s),el('div','','ctx-slot'));
     const ops=el('div','','ops');
     ops.append(
       button('Đổi tên',async()=>{
@@ -117,6 +148,7 @@ function render(){
     d.append(ops);
     return d;
   }));
+  paintStats();
   const s=current();
   $('title').textContent=s?s.name:'Chọn phiên';
   $('cwd').textContent=s?`${s.cwd} · ${s.mode}${s.cliSessionId?' · id '+s.cliSessionId.slice(0,8):''}`:'';
@@ -158,8 +190,9 @@ async function renderOldSessions(s){
     for(const o of r.sessions){
       const d=el('div','','old-sess');
       const title=el('span',o.title,'old-title');title.title=o.id;
-      const meta=o.mtime?new Date(o.mtime).toLocaleString('vi-VN')+' · '+Math.round(o.size/1024)+'KB':(o.when||'');
-      d.append(title,el('small',meta+(o.id?' · '+o.id:'')));
+      const meta=o.mtime?new Date(o.mtime).toLocaleString('vi-VN')+' · '+sizeFmt(o.size):(o.when||'');
+      d.append(title,el('small',meta+(o.id?' · '+o.id.slice(0,8):'')));
+      if(o.ctx)d.append(ctxBar(o.ctx,o.max||200000));
       const ops=el('div','','ops');
       ops.append(
         button('Resume',async()=>{
@@ -274,7 +307,7 @@ window.addEventListener('resize',()=>fitActive());
   state=await api.call('state');
   await projects();
   selected=state.sessions.find(s=>s.agent===agent)?.id||null;
-  setupLayout();render();
+  setupLayout();render();loadStats();setInterval(loadStats,15000);
   cliInfo=await api.call('cli-status');renderCliBadge();
   setInterval(async()=>{
     state=await api.call('state');

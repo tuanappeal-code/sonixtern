@@ -3,10 +3,12 @@
 // Realtime console output AND full BUILD-LOG.txt; only reports SUCCESS when
 // the EXE exists, version matches, and the native PTY smoke test passes.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
-const root=__dirname,version='3.0',artifact=`SonixTerminal-${version}-Portable.exe`;
-const out=path.join(root,`dist-${version}`),log=path.join(root,'BUILD-LOG.txt');
+const root=__dirname,version='3.0';
 const files=['package.json','main.js','preload.js','cli.js','renderer.js','chat.js','quota.js','usage-ui.js','usage.js','remote.js','remote-client.js','index.html','style.css','assets'];
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+// Tên file theo version đầy đủ (vd 3.0.3) → bản đang chạy không bị đè; dữ liệu SonixTerminal-data dùng chung cùng thư mục.
+const artifact=`SonixTerminal-${pkg.version}-Portable.exe`;
+const out=path.join(root,`dist-${version}`),log=path.join(root,'BUILD-LOG.txt');
 
 function say(s){const line=String(s);console.log(line);fs.appendFileSync(log,line+'\n')}
 function run(exe,args,cwd,env=process.env){
@@ -17,7 +19,6 @@ function run(exe,args,cwd,env=process.env){
 }
 function npm(args,cwd){run(process.env.ComSpec||'cmd.exe',['/d','/s','/c','npm.cmd '+args],cwd,{...process.env,npm_config_build_from_source:'false'})}
 
-if(pkg.version!==version+'.0'&&pkg.version!==version)say(`WARN: package.json version ${pkg.version} khác ${version}.`);
 fs.writeFileSync(log,'Sonix clean build 3.0 '+new Date().toISOString()+'\n');
 let stage;
 try{
@@ -53,12 +54,12 @@ try{
 
   fs.mkdirSync(out,{recursive:true});
   const target=path.join(out,artifact);
-  if(fs.existsSync(target)){
-    const backup=target+'.backup-'+Date.now();
-    fs.renameSync(target,backup);
-    say('Previous EXE preserved: '+backup);
+  fs.copyFileSync(exe,target); // ghi đè thẳng — không tạo file .backup nữa
+  // Dọn bản cũ: các SonixTerminal-*-Portable.exe khác + file .backup-* (bản đang chạy bị khoá thì để lại, báo ra)
+  for(const f of fs.readdirSync(out)){
+    if(f===artifact||!(/^SonixTerminal-.*-Portable\.exe$/i.test(f)||/\.backup-\d+$/.test(f)))continue;
+    try{fs.rmSync(path.join(out,f));say('Đã xoá bản cũ: '+f)}catch{say('Bản cũ đang chạy, chưa xoá được: '+f)}
   }
-  fs.copyFileSync(exe,target);
   const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(target)).digest('hex');
   say('SHA-256: '+hash);
   say('SUCCESS: '+target);

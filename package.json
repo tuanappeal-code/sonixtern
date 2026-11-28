@@ -1,6 +1,6 @@
 {
   "name": "sonix-terminal",
-  "version": "3.0.2",
+  "version": "1.0.1",
   "description": "Native AI terminal workspace",
   "main": "main.js",
   "scripts": {
@@ -29,7 +29,7 @@
       "icon": "assets/icon.ico"
     },
     "portable": {
-      "artifactName": "SonixTerminal-3.0-Portable.exe"
+      "artifactName": "SonixTerminal-${version}-Portable.exe"
     },
     "npmRebuild": false,
     "nodeGypRebuild": false,

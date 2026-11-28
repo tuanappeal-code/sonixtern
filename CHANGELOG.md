@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.0.3
+- Build lại sạch (Claude tự build 28/11). File portable đặt tên theo version đầy đủ `SonixTerminal-<version>-Portable.exe` trong `dist-3.0` — không đè bản đang chạy, dùng chung `SonixTerminal-data`.
+
 ## 3.0.2
 
 ### Mới

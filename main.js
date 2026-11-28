@@ -1,7 +1,7 @@
 'use strict';
 // Sonix Terminal 3.0 — Electron main process.
 // Chỉ quản lý PTY + phiên + IPC; không có API proxy, không đọc credential.
-const {app,BrowserWindow,ipcMain,dialog,Tray,Menu,clipboard}=require('electron');
+const {app,BrowserWindow,ipcMain,dialog,Tray,Menu,clipboard,shell}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),os=require('node:os');
 const pty=require('node-pty');
 const cli=require('./cli');
@@ -95,11 +95,61 @@ async function claudeSessions(cwd){
           if(txt&&txt.trim()&&!txt.startsWith('<')){title=txt.trim().replace(/\s+/g,' ').slice(0,80);break}
         }
       }
-      out.push({id:f.replace(/\.jsonl$/,''),title:title||'(không tiêu đề)',mtime:st.mtimeMs,size:st.size});
+      const cx=await claudeCtx(p,65536);
+      out.push({id:f.replace(/\.jsonl$/,''),title:title||'(không tiêu đề)',mtime:st.mtimeMs,size:st.size,ctx:cx?.ctx||0,max:cx?.max||200000});
     }catch{}
   }
   return out.sort((a,b)=>b.mtime-a.mtime).slice(0,60);
 }
+// Dung lượng ngữ cảnh của một hội thoại Claude = usage của lượt trả lời cuối
+// (input + cache đọc + cache ghi) — cùng cách CLI tính /context. Chỉ đọc đuôi file.
+async function claudeCtx(file,tail=262144){
+  let fd;
+  try{
+    fd=await fs.promises.open(file,'r');
+    const st=await fd.stat(),len=Math.min(tail,st.size),buf=Buffer.alloc(len);
+    await fd.read(buf,0,len,st.size-len);
+    const lines=buf.toString('utf8').split('\n');
+    let turns=0;
+    for(const ln of lines)if(ln.includes('"type":"user"'))turns++;
+    for(let i=lines.length-1;i>=0;i--){
+      const ln=lines[i];if(!ln.includes('"usage"'))continue;
+      let r;try{r=JSON.parse(ln)}catch{continue}
+      const u=r?.message?.usage;if(!u)continue;
+      const ctx=(u.input_tokens||0)+(u.cache_read_input_tokens||0)+(u.cache_creation_input_tokens||0);
+      const model=String(r.message.model||'');
+      const max=/\[1m\]|1m/i.test(model)||ctx>200000?1000000:200000;
+      return{ctx,max,model,size:st.size,mtime:st.mtimeMs,turns};
+    }
+    return{ctx:0,max:200000,model:'',size:st.size,mtime:st.mtimeMs,turns};
+  }catch{return null}
+  finally{try{await fd?.close()}catch{}}
+}
+ipcMain.handle('session-stats',async()=>{
+  const out={};
+  for(const s of state.sessions){
+    if(s.agent==='claude'&&s.cliSessionId){
+      out[s.id]=await claudeCtx(path.join(claudeProjectDir(s.cwd),s.cliSessionId+'.jsonl'));
+    }else if(s.agent==='devin'&&s.cliSessionId){
+      try{const st=await fs.promises.stat(path.join(process.env.APPDATA||'', 'devin','cli','transcripts',s.cliSessionId+'.json'));out[s.id]={size:st.size,mtime:st.mtimeMs}}catch{}
+    }
+  }
+  return out;
+});
+// Ảnh đính kèm: thumbnail nhỏ dạng data URL để xem trước trong composer.
+function thumbOf(p){
+  try{const {nativeImage}=require('electron');const im=nativeImage.createFromPath(p);if(im.isEmpty())return null;return im.resize({height:96}).toDataURL()}catch{return null}
+}
+const IMG_EXT=/\.(png|jpe?g|gif|webp|bmp)$/i;
+ipcMain.handle('pick-images',async()=>{
+  const r=await dialog.showOpenDialog(win,{title:'Đính kèm ảnh',properties:['openFile','multiSelections'],filters:[{name:'Ảnh',extensions:['png','jpg','jpeg','gif','webp','bmp']}]});
+  if(r.canceled)return[];
+  return r.filePaths.filter(p=>IMG_EXT.test(p)).slice(0,10).map(p=>({path:p,thumb:thumbOf(p)}));
+});
+ipcMain.handle('image-thumb',(_,p)=>{
+  if(typeof p!=='string'||!IMG_EXT.test(p)||!fs.existsSync(p))return null;
+  return{path:p,thumb:thumbOf(p)};
+});
 // Devin: liệt kê bằng TUI `devin list` (nguồn chính thức của CLI), quét màn hình rồi đóng.
 function parseDevinList(buf){
   const plain=buf.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][0-9A-B]|\x1b[=>]/g,'').replace(/\r/g,'\n');
@@ -233,6 +283,8 @@ app.whenReady().then(async()=>{
   fs.mkdirSync(dataDir,{recursive:true});
   store=path.join(dataDir,'workspace.json');
   load();
+  const APPID='com.sonix.terminal';
+  app.setAppUserModelId(APPID);
 
   win=new BrowserWindow({
     icon:path.join(__dirname,'assets/icon.png'),
@@ -242,6 +294,18 @@ app.whenReady().then(async()=>{
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}
   });
   win.once('ready-to-show',()=>win.show());
+  // Ghim taskbar: bản portable chạy từ thư mục Temp ngẫu nhiên → ghim trỏ vào exe tạm (mất khi thoát).
+  // Chỉ cho Windows biết lệnh mở lại = file portable thật + icon nằm cố định cạnh dữ liệu.
+  const exeFile=process.env.PORTABLE_EXECUTABLE_FILE;
+  if(process.platform==='win32'&&exeFile){
+    try{
+      const ico=path.join(dataDir,'icon.ico');
+      fs.copyFileSync(path.join(__dirname,'assets/icon.ico'),ico);
+      win.setAppDetails({appId:APPID,appIconPath:ico,appIconIndex:0,relaunchCommand:`"${exeFile}"`,relaunchDisplayName:'Sonix Terminal'});
+      const lnk=path.join(app.getPath('appData'),'Microsoft','Windows','Start Menu','Programs','Sonix Terminal.lnk');
+      shell.writeShortcutLink(lnk,fs.existsSync(lnk)?'replace':'create',{target:exeFile,cwd:path.dirname(exeFile),icon:ico,iconIndex:0,appUserModelId:APPID,description:'Sonix Terminal'});
+    }catch(e){console.error('pin setup',e)}
+  }
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',e=>e.preventDefault());
   Menu.setApplicationMenu(null);
@@ -251,7 +315,7 @@ app.whenReady().then(async()=>{
   cli.detect().then(v=>{cliInfo=v;if(!win.isDestroyed())win.webContents.send('cli-status',v)});
 
   tray=new Tray(path.join(__dirname,'assets/icon.png'));
-  tray.setToolTip('Sonix Terminal 3.0');
+  tray.setToolTip('Sonix Terminal '+app.getVersion());
   tray.setContextMenu(Menu.buildFromTemplate([
     {label:'Mở Sonix',click:()=>win.show()},
     {label:'Thoát và dừng mọi phiên',click:()=>{
@@ -286,7 +350,7 @@ ipcMain.handle('clipboard-read-image',async()=>{
   await fs.promises.mkdir(dir,{recursive:true});
   const p=path.join(dir,`img-${Date.now()}.png`);
   await fs.promises.writeFile(p,img.toPNG());
-  return {path:p,bytes:img.toPNG().length};
+  return {path:p,bytes:img.toPNG().length,thumb:img.resize({height:96}).toDataURL()};
 });
 ipcMain.handle('clipboard-write',(_,text)=>{if(typeof text==='string'&&text.length<=100000)clipboard.writeText(text)});
 ipcMain.handle('folder',async()=>{
@@ -371,7 +435,8 @@ ipcMain.handle('submit-prompt',async(_,id,text,bracketed)=>{
     }else{
       for(let i=0;i<text.length;i+=16){rec.term.write(text.slice(i,i+16));if(i+16<text.length)await sleep(14)}
     }
-    await waitForQuiet(rec,{max:2500}); // CLI bận → không chờ lâu; \r có thể bị nuốt, renderer sẽ retry theo màn hình
+    // ≥500ms sau paste: Enter tới quá sát bị TUI coi là một phần của paste (xuống dòng) → tin "không sang"
+    await waitForQuiet(rec,{min:500,max:2500}); // CLI bận → không chờ lâu; \r có thể bị nuốt, renderer sẽ retry theo màn hình
     if(live.get(id)!==rec||rec.remote)throw Error('Phiên đã thay đổi; kiểm tra Terminal trước khi gửi lại.');
     rec.term.write('\r');
     await waitForQuiet(rec,{quiet:120,min:0,max:1200});

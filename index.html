@@ -3,20 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
-<title>Sonix Terminal 3.0</title>
+<title>Sonix Terminal</title>
 <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="lg-bg" aria-hidden="true"><i></i><i></i><i></i></div>
 <header>
   <div class="brand-wrap">
-    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M41.5 19.5 C 37 14.5 22 14.5 19.5 22 C 17.5 29 41 30 43.5 37.5 C 45.5 44.5 37 50.5 24.5 47.5"/>
-      <rect x="37" y="48.5" width="17" height="6.5" rx="3.25"/>
-    </svg>
-    <div class="brand-copy"><strong>Sonix<span> Terminal</span></strong><small>V3.0 · NATIVE CLI</small></div>
+    <img class="brand-mark" src="assets/icon.svg" alt="">
+    <div class="brand-copy"><strong>Sonix<span> Terminal</span></strong><small id="brandVer">V1.0.1 · NATIVE CLI</small></div>
   </div>
-  <nav id="tabs" class="top-tabs" role="tablist"></nav>
+  <div class="tabs-wrap"><span id="tabPill" class="tab-pill"></span><nav id="tabs" class="top-tabs" role="tablist"></nav></div>
   <div class="spacer"></div>
   <button id="toggleLeftSidebar" class="icon-btn collapse-btn" title="Thu gọn / mở thanh bên trái" aria-label="Thu gọn thanh trái">◀</button>
   <button id="toggleRightSidebar" class="icon-btn collapse-btn" title="Thu gọn / mở thanh bên phải" aria-label="Thu gọn thanh phải">▶</button>
@@ -54,10 +52,12 @@
     <div id="composer" class="composer" hidden>
       <div class="compose-wrap">
         <div id="usageBand" class="usage-band" hidden></div>
-        <div class="compose-box">
-          <textarea id="draft" rows="2" placeholder="Yêu cầu công việc…"></textarea>
+        <div id="composeBox" class="compose-box">
+          <div id="attachments" class="attachments" hidden></div>
+          <textarea id="draft" rows="2" placeholder="Nhắn cho CLI… (kéo-thả ảnh vào đây)"></textarea>
           <div class="compose-bar">
-            <button id="pasteBtn" class="cbtn" title="Dán từ clipboard (Ctrl+V)">＋</button>
+            <button id="attachBtn" class="cbtn" title="Đính kèm ảnh minh hoạ">📎</button>
+            <button id="pasteBtn" class="cbtn" title="Dán ảnh/chữ từ clipboard (Ctrl+V)">⧉</button>
             <span id="composerHint" class="cb-hint"></span>
             <button id="sendPrompt" class="csend" title="Gửi (Enter)">↑</button>
           </div>

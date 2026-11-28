@@ -170,3 +170,117 @@ dialog.wide{width:min(780px,92vw)}
   aside{width:220px}aside.right{width:230px}
   .usage-band{gap:12px}
 }
+
+/* ================= 3.0.4 — giao diện mới ================= */
+:root{
+  --bg0:#090d13;--bg1:#0e131b;--bg2:#141b26;--bg3:#1a2331;
+  --line:#1c2635;--line2:#2a3850;
+  --acc:#4fe0d8;--acc2:#2bb3b8;--acc-soft:rgba(79,224,216,.10);--vio:#8c7dff;
+  --grad:linear-gradient(135deg,#4fe0d8,#8c7dff);
+}
+body{background:radial-gradient(1200px 500px at 70% -10%,rgba(140,125,255,.07),transparent 60%),var(--bg0)}
+header{height:56px;background:rgba(14,19,27,.92);backdrop-filter:blur(12px)}
+.brand-mark{width:34px;height:34px;border-radius:9px;box-shadow:0 4px 14px rgba(79,224,216,.18)}
+.brand-copy strong{font-size:16px;font-weight:700}
+.brand-copy strong span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+.brand-copy small{color:#6f819b}
+.top-tabs{gap:4px;align-items:center}
+.top-tabs button{height:34px;border-radius:10px;border:1px solid transparent;padding:0 14px}
+.top-tabs button:hover{background:var(--bg3)}
+.top-tabs button.active{color:#eafffd;background:var(--acc-soft);border-color:rgba(79,224,216,.35);border-bottom-color:rgba(79,224,216,.35)}
+button{border-radius:10px}
+button.primary{background:var(--grad);border:0;color:#071a1d;font-weight:700;box-shadow:0 4px 14px rgba(79,224,216,.2)}
+button.primary:hover{filter:brightness(1.08);background:var(--grad)}
+aside{background:var(--bg1)}
+.session{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:border-color .15s,transform .15s}
+.session:hover{border-color:var(--line2);transform:translateY(-1px)}
+.session.active{border-color:rgba(79,224,216,.55);background:linear-gradient(160deg,rgba(79,224,216,.10),rgba(140,125,255,.06))}
+.session strong{font-size:13px}
+/* thanh dung lượng ngữ cảnh từng phiên */
+.ctx-slot{margin-top:7px}
+.ctx{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.ctx-bar{height:6px;border-radius:99px;background:#0b1018;border:1px solid var(--line);overflow:hidden}
+.ctx-bar i{display:block;height:100%;border-radius:99px;background:var(--grad);transition:width .4s}
+.ctx.warn .ctx-bar i{background:linear-gradient(90deg,#ffc861,#ff9f43)}
+.ctx.hot .ctx-bar i{background:linear-gradient(90deg,#ff8a65,#e5645e)}
+.ctx-txt{font:10.5px Consolas,monospace;color:var(--dim)}
+.ctx.warn .ctx-txt{color:var(--amber)}.ctx.hot .ctx-txt{color:var(--red)}
+.old-sess{border-radius:11px}
+.toolbar{background:var(--bg1);padding:9px 14px}
+.toolbar button{border-radius:9px}
+.btn-run{color:#071a1d!important;background:var(--grad)!important;border:0!important;font-weight:700}
+.btn-run:disabled{background:var(--bg3)!important;color:var(--dim2)!important}
+.terminal-pane{inset:10px 8px 6px 12px}
+/* composer */
+.compose-box{border-radius:22px;background:linear-gradient(var(--bg2),var(--bg2)) padding-box,linear-gradient(135deg,rgba(79,224,216,.35),rgba(140,125,255,.35)) border-box;border:1px solid transparent;padding:10px 10px 8px 14px}
+.compose-box:focus-within{background:linear-gradient(var(--bg2),var(--bg2)) padding-box,var(--grad) border-box;box-shadow:0 6px 24px rgba(79,224,216,.12)}
+.compose-box.drop{background:linear-gradient(#16222e,#16222e) padding-box,var(--grad) border-box}
+.attachments{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.att{position:relative;display:flex;align-items:center;gap:6px;max-width:220px;padding:4px 26px 4px 4px;border-radius:12px;background:var(--bg3);border:1px solid var(--line2)}
+.att img{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block}
+.att-ico{width:44px;height:44px;display:grid;place-items:center;font-size:20px}
+.att-name{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.att-x{position:absolute;top:3px;right:3px;width:20px;height:20px;padding:0;border-radius:50%;font-size:10px;line-height:1;background:#0b1018;border:1px solid var(--line2);color:var(--dim)}
+.att-x:hover{color:#fff;background:#5a2226}
+.cbtn{border-radius:12px;font-size:15px}
+.csend{background:var(--grad);color:#071a1d;box-shadow:0 4px 14px rgba(79,224,216,.25)}
+.csend:hover{background:var(--grad);filter:brightness(1.1)}
+.qcbar{background:var(--bg1)}
+#commands button{border-radius:8px}
+footer{background:var(--bg1)}
+dialog{border-radius:16px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#243146;border-radius:99px;border:2px solid var(--bg1)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ================= Liquid Glass (3.0.4) ================= */
+.lg-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.lg-bg i{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(70px);opacity:.30;will-change:transform}
+.lg-bg i:nth-child(1){background:#2bb3b8;left:-12vmax;top:-18vmax;animation:lgA 26s ease-in-out infinite alternate}
+.lg-bg i:nth-child(2){background:#6a5cff;right:-14vmax;top:10vmax;animation:lgB 32s ease-in-out infinite alternate}
+.lg-bg i:nth-child(3){background:#1e6fd9;left:28vmax;bottom:-26vmax;opacity:.22;animation:lgC 38s ease-in-out infinite alternate}
+@keyframes lgA{to{transform:translate(18vmax,14vmax) scale(1.15)}}
+@keyframes lgB{to{transform:translate(-16vmax,10vmax) scale(.9)}}
+@keyframes lgC{to{transform:translate(-12vmax,-16vmax) scale(1.2)}}
+body{background:#070a10}
+/* bề mặt kính: trong suốt + mờ nền + viền sáng mép trên */
+header,aside,.toolbar,.qcbar,footer{
+  background:rgba(14,20,30,.55)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
+}
+header{box-shadow:inset 0 -1px 0 rgba(255,255,255,.05)}
+section{background:transparent}
+.session,.old-sess,.usage-card,.usage-band,dialog,#tokenPanel{
+  background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02))!important;
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 20px rgba(0,0,0,.18);
+  -webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);
+}
+.session{transition:transform .35s cubic-bezier(.34,1.45,.5,1),border-color .25s,box-shadow .25s,background .25s}
+.session:hover{transform:translateY(-2px) scale(1.01)}
+.session.active{background:linear-gradient(160deg,rgba(79,224,216,.16),rgba(140,125,255,.08))!important;border-color:rgba(79,224,216,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 26px rgba(79,224,216,.14)}
+.terminal-pane{border-radius:14px;overflow:hidden;background:#0b0f14;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.35);padding:6px 4px 4px 8px}
+.compose-box{background:linear-gradient(rgba(20,27,38,.72),rgba(20,27,38,.72)) padding-box,linear-gradient(135deg,rgba(79,224,216,.4),rgba(140,125,255,.4)) border-box!important;-webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);transition:box-shadow .3s,transform .3s cubic-bezier(.34,1.45,.5,1)}
+.compose-box:focus-within{transform:translateY(-1px)}
+/* tab: viên kính trượt có lò xo */
+.tabs-wrap{position:relative;display:flex;align-items:center;height:40px;margin-left:10px;padding:3px;border-radius:14px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.tabs-wrap .top-tabs{margin-left:0;height:100%;position:relative;z-index:1}
+.tab-pill{position:absolute;left:3px;top:3px;bottom:3px;width:0;border-radius:11px;
+  background:linear-gradient(160deg,rgba(255,255,255,.20),rgba(255,255,255,.05));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.2),0 6px 18px rgba(79,224,216,.22),0 0 0 1px rgba(79,224,216,.35);
+  -webkit-backdrop-filter:blur(10px) saturate(2);backdrop-filter:blur(10px) saturate(2);
+  transition:transform .55s cubic-bezier(.34,1.45,.5,1),width .45s cubic-bezier(.34,1.45,.5,1)}
+.tab-pill.wobble{animation:pillWob .55s cubic-bezier(.34,1.45,.5,1)}
+@keyframes pillWob{40%{border-radius:14px 9px 14px 9px;filter:brightness(1.25)}}
+.top-tabs button,.top-tabs button.active,.top-tabs button:hover{background:transparent!important;border-color:transparent!important;height:34px;transition:color .3s}
+.top-tabs button.active{color:#eafffd}
+button{transition:background .2s,border-color .2s,transform .3s cubic-bezier(.34,1.45,.5,1),filter .2s}
+button:active:not(:disabled){transform:scale(.96)}
+.toolbar button,.cbtn,.icon-btn{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.09)}
+.toolbar button:hover,.cbtn:hover,.icon-btn:hover{background:rgba(255,255,255,.10)}
+dialog{background:rgba(18,25,36,.78)!important}
+dialog[open]{animation:dlgIn .35s cubic-bezier(.34,1.45,.5,1)}
+@keyframes dlgIn{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.att{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);animation:attIn .35s cubic-bezier(.34,1.45,.5,1)}
+@keyframes attIn{from{opacity:0;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){.lg-bg i,.tab-pill,.session,dialog[open],.att{animation:none!important;transition:none!important}}
