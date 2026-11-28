@@ -1,8 +1,10 @@
 @echo off
 cd /d "%~dp0"
-if not exist "dist-3.0\SonixTerminal-3.0-Portable.exe" (
-  echo Build 3.0 first using BUILD-PORTABLE.cmd
+set EXE=
+for /f "delims=" %%F in ('dir /b /o:d "dist-3.0\SonixTerminal-*-Portable.exe" 2^>nul') do set EXE=%%F
+if not defined EXE (
+  echo Build first using BUILD-PORTABLE.cmd
   pause
   exit /b 1
 )
-start "" "%~dp0dist-3.0\SonixTerminal-3.0-Portable.exe"
+start "" "%~dp0dist-3.0\%EXE%"

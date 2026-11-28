@@ -1,5 +1,5 @@
 'use strict';
-// Sonix Terminal 3.0 — clean staging build, no Python / no native compile.
+// Sonix Terminal — clean staging build, no Python / no native compile.
 // Realtime console output AND full BUILD-LOG.txt; only reports SUCCESS when
 // the EXE exists, version matches, and the native PTY smoke test passes.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
@@ -19,7 +19,7 @@ function run(exe,args,cwd,env=process.env){
 }
 function npm(args,cwd){run(process.env.ComSpec||'cmd.exe',['/d','/s','/c','npm.cmd '+args],cwd,{...process.env,npm_config_build_from_source:'false'})}
 
-fs.writeFileSync(log,'Sonix clean build 3.0 '+new Date().toISOString()+'\n');
+fs.writeFileSync(log,'Sonix clean build '+pkg.version+' '+new Date().toISOString()+'\n');
 let stage;
 try{
   if(process.platform!=='win32'||process.arch!=='x64')throw Error('Cần Node.js x64 trên Windows x64.');

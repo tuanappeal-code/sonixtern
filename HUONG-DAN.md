@@ -1,8 +1,8 @@
-# Hướng dẫn sử dụng Sonix Terminal 3.0
+# Hướng dẫn sử dụng Sonix Terminal 1.0.1
 
 ## 1. Khởi động
 
-- Chạy `SonixTerminal-3.0-Portable.exe`. Lần đầu Windows có thể hỏi SmartScreen → **More info → Run anyway** (EXE chưa ký code-sign).
+- Chạy `SonixTerminal-1.0.1-Portable.exe`. Lần đầu Windows có thể hỏi SmartScreen → **More info → Run anyway** (EXE chưa ký code-sign).
 - Dữ liệu lưu trong `SonixTerminal-data\` cạnh EXE — xóa EXE không mất phiên; copy cả thư mục là chuyển được sang máy khác.
 
 ## 2. Workspace
@@ -63,7 +63,7 @@ git clone <repo> SonixTerminal-3.0
 cd SonixTerminal-3.0
 BUILD-PORTABLE.cmd
 ```
-Kết quả: `dist-3.0\SonixTerminal-3.0-Portable.exe` + tự chạy PTY smoke test. Chỉ cần Node.js — không Python, không Visual Studio.
+Kết quả: `dist-3.0\SonixTerminal-1.0.1-Portable.exe` + tự chạy PTY smoke test. Chỉ cần Node.js — không Python, không Visual Studio.
 
 ## 12. Sự cố thường gặp
 

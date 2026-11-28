@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo Sonix 3.0 - local update, no Python.
+echo Sonix Terminal - local update, no Python.
 echo Save your work and exit old Sonix from the tray menu before updating.
 call "%~dp0BUILD-PORTABLE.cmd" /quiet
 if errorlevel 1 goto fail

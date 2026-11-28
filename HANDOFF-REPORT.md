@@ -1,6 +1,6 @@
-# Sonix Terminal 3.0 — Báo cáo bàn giao
+# Sonix Terminal 1.0.1 — Báo cáo bàn giao
 
-Ngày: 2026-02-27 · Source: `H:\SonixTerminal-3.0` · Artifact: `dist-3.0\SonixTerminal-3.0-Portable.exe`
+Ngày: 2026-02-27 · Source: `H:\SonixTerminal-3.0` · Artifact: `dist-3.0\SonixTerminal-1.0.1-Portable.exe`
 SHA-256 EXE: `2426abf5c40b1a33ca0cc2956428d9e654410078e7812a3c2ed1cfb46297b2f4`
 
 ## ĐÃ KIỂM THỬ (E2E trên máy thật)

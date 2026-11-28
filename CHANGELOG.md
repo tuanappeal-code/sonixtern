@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+- Đánh số lại phiên bản: bản 3.0.4 trở thành **1.0.1** (bản phát hành đầu tiên).
+- Sửa không ghim được lên taskbar: bản portable bung vào thư mục tạm nên ghim bị hỏng. Giờ đặt AppUserModelId `com.sonix.terminal`, Windows mở lại đúng file portable thật, icon chép ra `SonixTerminal-data\icon.ico`, tạo lối tắt Start Menu "Sonix Terminal".
+
 ## 3.0.3
 - Build lại sạch (Claude tự build 28/11). File portable đặt tên theo version đầy đủ `SonixTerminal-<version>-Portable.exe` trong `dist-3.0` — không đè bản đang chạy, dùng chung `SonixTerminal-data`.
 

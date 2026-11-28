@@ -1,5 +1,5 @@
 'use strict';
-// Sonix Terminal 3.0 — Electron main process.
+// Sonix Terminal — Electron main process.
 // Chỉ quản lý PTY + phiên + IPC; không có API proxy, không đọc credential.
 const {app,BrowserWindow,ipcMain,dialog,Tray,Menu,clipboard,shell}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),os=require('node:os');

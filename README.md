@@ -1,10 +1,10 @@
-# Sonix Terminal 3.0
+# Sonix Terminal 1.0.1
 
 Môi trường quản lý và làm việc với các CLI nguyên bản (Claude Code, Devin CLI, PowerShell) qua PTY thật. Không phải chatbot, không API trung gian, không đụng vào credential của CLI.
 
 ## Chạy
 
-- Portable: `dist-3.0\SonixTerminal-3.0-Portable.exe` — không cần cài đặt, không cần Python/Visual Studio.
+- Portable: `dist-3.0\SonixTerminal-1.0.1-Portable.exe` — không cần cài đặt, không cần Python/Visual Studio.
 - Dev: `START.cmd` (hoặc `node_modules\electron\dist\electron.exe .` sau `npm install`).
 - Dữ liệu portable nằm cạnh EXE: `SonixTerminal-data\workspace.json`.
 

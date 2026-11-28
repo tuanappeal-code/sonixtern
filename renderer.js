@@ -1,5 +1,5 @@
 'use strict';
-// Sonix Terminal 3.0 — renderer: tabs, sessions, terminal panes, layout.
+// Sonix Terminal — renderer: tabs, sessions, terminal panes, layout.
 const $=id=>document.getElementById(id), api=window.sonix;
 const names={claude:'Claude Code',devin:'Devin',powershell:'PowerShell'};
 const icons={claude:'✳',devin:'◆',powershell:'❯'};
